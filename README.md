@@ -1,22 +1,16 @@
-# AutoCorp Survey – Easy deployment (Google Apps Script + GitHub + Vercel)
+# AutoCorp – Public Insurance Survey (แยกจากระบบพนักงาน)
 
-This project keeps your original `pp8.html` UI, uses the existing spreadsheet tabs `ข้อมูลพนักงาน` and `VehicleResponses`, and **does not require Google Cloud Service Account**.
+## การติดตั้ง
+1. สร้าง Google Spreadsheet แยกสำหรับบุคคลทั่วไป แล้วเปิด Extensions > Apps Script และวาง `gas/Code.gs` ทั้งไฟล์
+2. เรียกฟังก์ชัน `setupPublicSurvey()` **หนึ่งครั้ง** เพื่อสร้างแท็บ `PublicInsuranceResponses` และหัวตาราง 18 คอลัมน์
+3. Deploy > New deployment > Web app: Execute as Me; ให้สิทธิ์การเข้าถึงที่รองรับผู้ตอบแบบสำรวจจากภายนอก (ควรประเมินความปลอดภัยก่อนเผยแพร่), คัดลอก URL `/exec`
+4. สร้าง GitHub Repository และ Vercel Project **ใหม่แยกจากระบบพนักงาน** นำไฟล์ `index.html`, `api/`, `package.json` ไปวางที่ Root
+5. ตั้งค่า Vercel Environment Variable `PUBLIC_APPS_SCRIPT_URL` เป็น URL `/exec`; Redeploy
+6. ตรวจสอบการส่งตัวอย่างรถยนต์ / รถจักรยานยนต์ / ไม่มียานพาหนะ และการกดซ้ำว่าข้อมูลไม่ซ้ำ ก่อนเผยแพร่
 
-## Setup once
-1. Open the ORIGINAL Google Sheet in Google Sheets. Select **Extensions > Apps Script**.
-2. Create/replace `Code.gs` with `gas/Code.gs`. IMPORTANT: if an older Code.gs already defines `doGet`/`doPost`, use a separate Apps Script project or merge carefully; do not leave duplicate handlers.
-3. Deploy > New deployment > Web app. Execute as: **Me**. Who has access: **Anyone** (required for this simple API without OAuth). Authorize. Copy its **/exec** deployment URL. This makes the API URL publicly callable; this is convenient but NOT strong access control. Use only for approved internal pilot testing with non-sensitive records until stronger protection is implemented.
-4. Upload this folder to a **private** GitHub repository (do NOT upload actual survey data). In Vercel: Add New Project > Import Git Repository > Deploy.
-5. In Vercel Project > Settings > Environment Variables add `APPS_SCRIPT_URL` = your Apps Script /exec URL (NOT as a frontend constant). Redeploy.
-6. Test a dummy employee ID and one dummy car; verify that `VehicleResponses` has one newly created row per car.
-
-## Architecture
-Browser -> Vercel `/api/verify` or `/api/submit` -> Apps Script `doPost` -> existing spreadsheet.
-This server-side proxy avoids browser-to-Google-Apps-Script CORS problems and does not require a separate service account.
-
-## Security notes
-- Employee number alone is not secure authentication. Restrict access via Vercel authentication/SSO and verify access server side before using sensitive real records.
-- Anonymous Apps Script endpoint can still be called outside your Vercel app if known. Put authorization/abuse protections in front of real production use.
-- Respect notice/consent/retention and avoid exposing phone/name through a publicly guessable employee ID. Add rate limiting and audit logs.
-- Do not put `APPS_SCRIPT_URL`, secret tokens, or personal data into browser code or GitHub. The URL alone is not an authentication credential.
-- Apps Script deployments may have quotas and concurrency limits; Google Sheets is suited for modest survey traffic.
+## ข้อควรระวัง
+- นี่เป็นระบบ **เวอร์ชันบุคคลทั่วไป** ไม่อ่านแท็บ `ข้อมูลพนักงาน` ไม่ถามรหัสพนักงาน และไม่มีการตรวจสอบตัวตน
+- ใช้หน้า/ชีต/URL ใหม่แยกจากเวอร์ชันพนักงาน; อย่านำ Code.gs นี้ไปเขียนทับ Backend พนักงาน
+- ข้อความ Privacy Notice ในไฟล์ HTML เป็นร่างที่ปรับให้สอดคล้องกับการสำรวจบุคคลทั่วไป ต้องให้ฝ่าย PDPA/DPO ตรวจและอนุมัติ รวมถึงยืนยันความถูกต้องของข้อมูลติดต่อก่อนใช้งานจริง
+- การเปิดรับข้อมูลสาธารณะควรมี rate limiting/CAPTCHA ก่อนใช้งานกว้าง และจำกัดสิทธิ์การเข้าถึง Google Sheets
+- หาก timeout หลังส่ง อาจมีข้อมูลบันทึกแล้ว: การส่งซ้ำจากหน้าฟอร์มเดิมใช้ submissionId เดิมและ Backend กันซ้ำ
